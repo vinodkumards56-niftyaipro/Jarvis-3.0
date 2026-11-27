@@ -74,18 +74,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
-          content = wrapper.read_text()
-          content, count = re.subn(
-              r'gradle-[0-9.]+-(?:all|bin)\\.zip',
-              'gradle-9.3.1-all.zip',
-              content
-          )
-          if count == 0:
-              raise SystemExit("Gradle wrapper URL not found")
-          wrapper.write_text(content)
+          lines = wrapper.read_text().splitlines()
+          found = False
+          updated_wrapper = []
+          for line in lines:
+              if line.startswith("distributionUrl=") and "gradle-" in line:
+                  prefix = line[:line.index("gradle-")]
+                  line = prefix + "gradle-9.3.1-all.zip"
+                  found = True
+              updated_wrapper.append(line)
+          if not found:
+              raise SystemExit("Gradle wrapper distribution URL not found")
+          wrapper.write_text("\n".join(updated_wrapper) + "\n")
 
           candidates = [
               Path("android/settings.gradle.kts"),
@@ -100,17 +102,19 @@ jobs:
           count = 0
           for line in lines:
               if "com.android.application" in line and "version" in line:
-                  line, changed = re.subn(
-                      r"version\\s+['\\\"][^'\\\"]+['\\\"]",
-                      'version "9.1.1"',
-                      line,
-                      count=1
-                  )
-                  count += changed
+                  before, after = line.split("version", 1)
+                  after = after.lstrip()
+                  if after and after[0] in ("'", '"'):
+                      quote = after[0]
+                      closing = after.find(quote, 1)
+                      if closing > 0:
+                          after = quote + "9.1.1" + after[closing:]
+                          line = before + "version " + after
+                          count += 1
               updated.append(line)
           if count == 0:
               raise SystemExit(f"Could not find Android Gradle Plugin version in {settings}")
-          settings.write_text("\\n".join(updated) + "\\n")
+          settings.write_text("\n".join(updated) + "\n")
           print(f"Updated Android settings: {settings}")
           print("Gradle wrapper and Android Gradle Plugin updated.")
           PY
