@@ -79,7 +79,7 @@ jobs:
           path = Path("lib/services/settings_service.dart")
           content = path.read_text()
           updated, count = re.subn(
-              r'encryptedSharedPreferences\\s*:\\s*(?:true|false)\\s*,?',
+              r'encryptedSharedPreferences\s*:\s*(?:true|false)\s*,?',
               '',
               content
           )
