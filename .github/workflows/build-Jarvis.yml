@@ -53,8 +53,8 @@ jobs:
 
           path = Path("pubspec.yaml")
           content = path.read_text()
-          pattern = r'(?m)^(\\s*flutter_secure_storage:\\s*)\\^?[^#\\n]+'
-          updated, count = re.subn(pattern, r'\\1^11.2.0', content)
+          pattern = r'(?m)^(\s*flutter_secure_storage:\s*)\\^?[^#\\n]+'
+          updated, count = re.subn(pattern, r'\1^11.2.0', content)
           if count != 1:
               raise SystemExit(f"Expected exactly one flutter_secure_storage dependency, found {count}")
           path.write_text(updated)
@@ -72,7 +72,7 @@ jobs:
           wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
           content = wrapper.read_text()
           content, count = re.subn(
-              r'gradle-[0-9.]+-(?:all|bin)\\.zip',
+              r'gradle-[0-9.]+-(?:all|bin)\.zip',
               'gradle-9.3.1-all.zip',
               content
           )
@@ -89,7 +89,7 @@ jobs:
               raise SystemExit("Android settings.gradle file not found")
 
           content = settings.read_text()
-          pattern = r'(id\\s*\\(?\\s*["\\']com\\.android\\.application["\\']\\s*\\)?\\s+version\\s+["\\'])[^"\\']+'
+          pattern = r'(id\s*\\(?\s*["\\']com\.android\.application["\\']\s*\\)?\s+version\s+["\\'])[^"\\']+'
           content, count = re.subn(pattern, r'\\g<1>9.1.1', content)
           if count == 0:
               raise SystemExit(f"Could not find Android Gradle Plugin version in {settings}")
