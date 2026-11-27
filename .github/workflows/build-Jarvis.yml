@@ -47,9 +47,22 @@ jobs:
         working-directory: source/Jarvis-master
         shell: bash
         run: |
-          grep -q '^flutter_secure_storage:' pubspec.yaml
-          sed -i 's/^flutter_secure_storage:.*/flutter_secure_storage: ^11.2.0/' pubspec.yaml
-          grep '^flutter_secure_storage:' pubspec.yaml
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("pubspec.yaml")
+          content = path.read_text()
+          updated, count = re.subn(
+              r'(?m)^(\\s*)flutter_secure_storage\\s*:[^\\n]*',
+              r'\\1flutter_secure_storage: ^11.2.0',
+              content
+          )
+          if count != 1:
+              raise SystemExit(f"Expected one flutter_secure_storage declaration, found {count}")
+          path.write_text(updated)
+          print("Updated flutter_secure_storage dependency to ^11.2.0")
+          PY
 
       - name: Upgrade Android build versions
         working-directory: source/Jarvis-master
