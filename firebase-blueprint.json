@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Jarvis operator profile root document for cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "themeMode", "createdAt", "updatedAt"]
+    },
+    "MemoryRecord": {
+      "title": "MemoryRecord",
+      "description": "Synced Jarvis long-term memory record (approved preference, conversation summary, project context, pending task, or ingested studio document).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordType": {
+          "type": "string",
+          "enum": ["preference", "conversation", "project", "task", "document"],
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "archived"],
+          "maxLength": 24
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 short topic tags"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "recordType",
+        "title",
+        "content",
+        "category",
+        "approved",
+        "status",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SecurityAuditRecord": {
+      "title": "SecurityAuditRecord",
+      "description": "Immutable cloud-synced Security & Permission Agent audit event.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceAgent": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["allowed", "blocked", "approved", "denied", "cancelled"],
+          "maxLength": 24
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sourceAgent", "action", "outcome", "riskLevel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only Jarvis cloud sync profile document."
+    },
+    "/users/{userId}/memoryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MemoryRecord" },
+      "description": "Owner-only synced long-term memory records (preferences, conversations, projects, tasks, and knowledge studio documents)."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityAuditRecord" },
+      "description": "Immutable owner-only security audit trail entries."
+    }
+  }
+}

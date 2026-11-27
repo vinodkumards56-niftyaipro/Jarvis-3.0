@@ -1,0 +1,362 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+[data-jarvis-theme="cyan"] {
+  --jarvis-accent: #0284c7;
+  --jarvis-accent-bright: #38bdf8;
+  --jarvis-accent-secondary: #8b5cf6;
+  --jarvis-accent-tertiary: #ec4899;
+  --jarvis-accent-soft: rgba(14, 165, 233, 0.16);
+  --jarvis-accent-border: rgba(56, 189, 248, 0.42);
+}
+
+[data-jarvis-theme="gold"] {
+  --jarvis-accent: #d97706;
+  --jarvis-accent-bright: #fbbf24;
+  --jarvis-accent-secondary: #f97316;
+  --jarvis-accent-tertiary: #f43f5e;
+  --jarvis-accent-soft: rgba(245, 158, 11, 0.16);
+  --jarvis-accent-border: rgba(251, 191, 36, 0.45);
+}
+
+[data-jarvis-theme="purple"] {
+  --jarvis-accent: #7c3aed;
+  --jarvis-accent-bright: #a78bfa;
+  --jarvis-accent-secondary: #ec4899;
+  --jarvis-accent-tertiary: #38bdf8;
+  --jarvis-accent-soft: rgba(139, 92, 246, 0.16);
+  --jarvis-accent-border: rgba(167, 139, 250, 0.45);
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle Atmospheric Aurora Background Canvas (Light & Dark Balanced) */
+.jarvis-aurora-canvas {
+  position: relative;
+  isolation: isolate;
+}
+
+.jarvis-aurora-canvas::before {
+  content: '';
+  position: fixed;
+  inset: -15% -10% auto -10%;
+  height: 70vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 58% at 14% 18%, rgba(56, 189, 248, 0.15) 0%, transparent 72%),
+    radial-gradient(34% 55% at 52% 8%, rgba(139, 92, 246, 0.13) 0%, transparent 72%),
+    radial-gradient(34% 54% at 86% 22%, rgba(244, 114, 182, 0.12) 0%, transparent 72%),
+    radial-gradient(28% 45% at 72% 48%, rgba(16, 185, 129, 0.08) 0%, transparent 70%);
+  animation: aurora-drift 20s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.dark .jarvis-aurora-canvas::before {
+  background:
+    radial-gradient(40% 60% at 14% 16%, rgba(14, 165, 233, 0.2) 0%, transparent 72%),
+    radial-gradient(36% 56% at 52% 8%, rgba(139, 92, 246, 0.19) 0%, transparent 72%),
+    radial-gradient(36% 56% at 86% 20%, rgba(236, 72, 153, 0.14) 0%, transparent 72%),
+    radial-gradient(32% 48% at 68% 52%, rgba(20, 184, 166, 0.12) 0%, transparent 70%);
+}
+
+.jarvis-grid-surface {
+  background-image:
+    linear-gradient(to right, rgba(99, 102, 241, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 165, 233, 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.dark .jarvis-grid-surface {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(167, 139, 250, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.jarvis-core-aura {
+  background:
+    radial-gradient(circle at 50% 44%, var(--jarvis-accent-soft) 0%, transparent 56%),
+    radial-gradient(circle at 22% 80%, rgba(139, 92, 246, 0.09) 0%, transparent 52%),
+    radial-gradient(circle at 80% 24%, rgba(236, 72, 153, 0.08) 0%, transparent 50%);
+}
+
+/* Chromatic Display Headline Gradient */
+.jarvis-gradient-text {
+  background-image: linear-gradient(
+    110deg,
+    #0284c7 0%,
+    #4f46e5 45%,
+    #db2777 88%,
+    #ea580c 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-flow 9s ease infinite;
+}
+
+.dark .jarvis-gradient-text {
+  background-image: linear-gradient(
+    110deg,
+    #38bdf8 0%,
+    #a78bfa 44%,
+    #f472b6 82%,
+    #fbbf24 100%
+  );
+}
+
+/* Tactile Spring-Lifted Module Card with Subtle Chromatic Rim Sheen */
+.jarvis-module-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 190ms ease,
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.jarvis-module-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 550ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.dark .jarvis-module-card::after {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 80%
+  );
+}
+
+.jarvis-module-card:hover {
+  transform: translateY(-3px);
+}
+
+.jarvis-module-card:hover::after {
+  transform: translateX(130%);
+}
+
+.jarvis-module-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+/* Primary Chromatic Action Button with Smooth Shimmer */
+.jarvis-btn-chromatic {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(120deg, #0284c7 0%, #4f46e5 55%, #7c3aed 100%);
+  background-size: 180% 180%;
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-position 320ms ease,
+    box-shadow 200ms ease;
+}
+
+.jarvis-btn-chromatic:hover:not(:disabled) {
+  background-position: 100% 50%;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -6px rgba(79, 70, 229, 0.45);
+}
+
+.jarvis-btn-chromatic:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Keyframes (Compositor-Friendly transform / opacity / background-position) */
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(1.5%, 1.2%, 0) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-0.8%, 0.6%, 0) scale(1.01);
+    opacity: 0.9;
+  }
+}
+
+@keyframes gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes slow-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes core-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+}
+
+@keyframes orb-ripple {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tile-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-orbit-slow {
+  animation: slow-spin 28s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: slow-spin-reverse 18s linear infinite;
+}
+
+.animate-core-breathe {
+  animation: core-breathe 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-orb-ripple {
+  animation: orb-ripple 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-panel-enter {
+  animation: panel-enter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-tile-rise {
+  animation: tile-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Unified Colorful Chromatic Polish Across All Workspace & Secondary Panels (A1) */
+.jarvis-panel-unified h1 {
+  background-image: linear-gradient(110deg, #0284c7 0%, #4f46e5 48%, #db2777 92%);
+  background-size: 180% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .jarvis-panel-unified h1 {
+  background-image: linear-gradient(110deg, #38bdf8 0%, #a78bfa 46%, #f472b6 88%);
+}
+
+.jarvis-panel-unified section.rounded-2xl,
+.jarvis-panel-unified div.rounded-2xl.border,
+.jarvis-panel-unified div.rounded-xl.border {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -14px rgba(79, 70, 229, 0.16);
+  transition: border-color 180ms ease, box-shadow 220ms ease;
+}
+
+.dark .jarvis-panel-unified section.rounded-2xl,
+.dark .jarvis-panel-unified div.rounded-2xl.border,
+.dark .jarvis-panel-unified div.rounded-xl.border {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px -18px rgba(56, 189, 248, 0.22);
+}
+
+.jarvis-panel-unified button:focus-visible,
+.jarvis-panel-unified input:focus-visible,
+.jarvis-panel-unified textarea:focus-visible,
+.jarvis-panel-unified select:focus-visible {
+  outline: 2px solid var(--jarvis-accent-bright);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-aurora-canvas::before,
+  .jarvis-gradient-text,
+  .animate-orbit-slow,
+  .animate-orbit-reverse,
+  .animate-core-breathe,
+  .animate-orb-ripple,
+  .animate-panel-enter,
+  .animate-tile-rise {
+    animation: none;
+  }
+
+  .jarvis-module-card,
+  .jarvis-module-card::after,
+  .jarvis-btn-chromatic,
+  .jarvis-panel-unified section.rounded-2xl,
+  .jarvis-panel-unified div.rounded-2xl.border,
+  .jarvis-panel-unified div.rounded-xl.border {
+    transition: none;
+  }
+}
