@@ -68,6 +68,33 @@ jobs:
           print("Updated flutter_secure_storage dependency to ^11.2.0")
           PY
 
+      - name: Migrate secure storage Android options
+        working-directory: source/Jarvis-master
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("lib/services/settings_service.dart")
+          content = path.read_text()
+          updated, count = re.subn(
+              r'encryptedSharedPreferences\\s*:\\s*(?:true|false)\\s*,?',
+              '',
+              content
+          )
+          if count != 1:
+              print("Occurrences of encryptedSharedPreferences:")
+              for number, line in enumerate(content.splitlines(), 1):
+                  if "encryptedSharedPreferences" in line:
+                      print(f"{number}: {line}")
+              raise SystemExit(
+                  f"Expected one obsolete encryptedSharedPreferences option, found {count}"
+              )
+          path.write_text(updated)
+          print("Removed obsolete encryptedSharedPreferences option for flutter_secure_storage 11.x")
+          PY
+
       - name: Upgrade Android build versions
         working-directory: source/Jarvis-master
         shell: bash
