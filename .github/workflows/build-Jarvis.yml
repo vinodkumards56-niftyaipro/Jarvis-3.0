@@ -183,3 +183,4 @@ jobs:
             source/Jarvis-master/android/
           retention-days: 7
           if-no-files-found: ignore
+# Trigger APK build from the confirmed repository request.
