@@ -79,6 +79,22 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Declare Android microphone permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n'
+          if "android.permission.RECORD_AUDIO" not in content:
+              marker = "    <application"
+              if marker not in content:
+                  raise SystemExit("Android manifest application tag not found")
+              content = content.replace(marker, permission + marker, 1)
+              manifest.write_text(content)
+          print("Android RECORD_AUDIO permission declared.")
+          PY
+
       - name: Build installable debug APK
         working-directory: android
         run: |
