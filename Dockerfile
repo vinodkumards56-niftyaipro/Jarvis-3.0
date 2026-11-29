@@ -1,4 +1,4 @@
-FROM oven/bun:1.2.22 AS build
+FROM oven/bun:latest AS build
 
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -6,7 +6,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run lint && bun run build
 
-FROM oven/bun:1.2.22 AS runtime
+FROM oven/bun:latest AS runtime
 
 WORKDIR /app
 ENV NODE_ENV=production
