@@ -13,6 +13,8 @@ on:
       - "bun.lock"
       - "vite.config.ts"
       - "tsconfig.json"
+      - "Dockerfile"
+      - ".dockerignore"
       - ".github/workflows/build-pwa.yml"
   pull_request:
     branches:
@@ -25,6 +27,8 @@ on:
       - "bun.lock"
       - "vite.config.ts"
       - "tsconfig.json"
+      - "Dockerfile"
+      - ".dockerignore"
       - ".github/workflows/build-pwa.yml"
   workflow_dispatch:
 
@@ -39,7 +43,7 @@ jobs:
   validate-and-build:
     name: Validate and build JARVIS PWA
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -75,3 +79,22 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Build full-stack production container
+        run: docker build --tag jarvis-3-pwa-ci .
+
+      - name: Smoke-test production container
+        shell: bash
+        run: |
+          docker run --detach --rm --name jarvis-pwa-smoke -p 3000:3000 jarvis-3-pwa-ci
+          trap 'docker stop jarvis-pwa-smoke >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:3000/health >/tmp/jarvis-health.json; then
+              break
+            fi
+            sleep 2
+          done
+          grep -q '"status":"ok"' /tmp/jarvis-health.json
+          curl --fail --silent http://127.0.0.1:3000/ | grep -qi '<html'
+          curl --fail --silent http://127.0.0.1:3000/manifest.webmanifest | grep -q 'Jarvis'
+          echo "Production container health, app shell and PWA manifest verified."
