@@ -131,6 +131,82 @@ function applyApiRateLimit(limit: number) {
 app.use('/api', applyApiRateLimit(API_RATE_LIMIT));
 app.use('/api/ai', applyApiRateLimit(AI_RATE_LIMIT));
 app.use(express.json({ limit: '15mb' }));
+ 
+// Verify Firebase Authentication ID tokens before allowing access to private APIs.
+// Firebase project ID is read from the public Firebase app configuration at startup.
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
+const FIREBASE_CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let firebaseCerts: { keys: Record<string, string>; expiresAt: number } | null = null;
+
+async function getFirebaseSigningCerts(): Promise<Record<string, string>> {
+  if (firebaseCerts && Date.now() < firebaseCerts.expiresAt) return firebaseCerts.keys;
+  const response = await fetch(FIREBASE_CERT_URL);
+  if (!response.ok) throw new Error('Unable to retrieve Firebase signing certificates.');
+  const keys = await response.json() as Record<string, string>;
+  const cacheControl = response.headers.get('cache-control') || '';
+  const maxAge = Number(cacheControl.match(/max-age=(\\d+)/i)?.[1] || 300);
+  firebaseCerts = { keys, expiresAt: Date.now() + Math.max(60, Math.min(maxAge, 3600)) * 1000 };
+  return keys;
+}
+
+async function verifyFirebaseIdToken(token: string): Promise<Record<string, unknown> | null> {
+  if (!FIREBASE_PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID is not configured.');
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string') return null;
+    const certs = await getFirebaseSigningCerts();
+    const cert = certs[header.kid];
+    if (!cert) return null;
+    const { createPublicKey, createVerify } = await import('node:crypto');
+    const verifier = createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    verifier.end();
+    if (!verifier.verify(createPublicKey(cert), Buffer.from(parts[2], 'base64url'))) return null;
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      claims.aud !== FIREBASE_PROJECT_ID ||
+      claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+      typeof claims.sub !== 'string' || !claims.sub ||
+      typeof claims.exp !== 'number' || claims.exp <= now ||
+      typeof claims.iat !== 'number' || claims.iat > now + 300 ||
+      typeof claims.auth_time !== 'number' || claims.auth_time > now + 300
+    ) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+async function requireFirebaseAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const authorization = req.header('authorization') || '';
+  const match = authorization.match(/^Bearer (.+)$/i);
+  if (!match) {
+    res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+    return;
+  }
+  try {
+    const claims = await verifyFirebaseIdToken(match[1]);
+    if (!claims) {
+      res.status(401).json({ error: 'Your session is invalid or expired. Please sign in again.' });
+      return;
+    }
+    res.locals.firebaseUser = { uid: claims.sub, email: claims.email };
+    next();
+  } catch (error) {
+    console.error('Firebase authentication verification failed:', error instanceof Error ? error.message : 'Unknown error');
+    res.status(503).json({ error: 'Authentication service is temporarily unavailable.' });
+  }
+}
+
+// Keep only non-sensitive configuration and health endpoints public.
+app.use('/api', (req, res, next) => {
+  if (req.path === '/maps/config' && req.method === 'GET') return next();
+  return requireFirebaseAuth(req, res, next);
+});
+
 
 // ---------------------------------------------------------------------------
 // 1. Conversational Chat (Non-streaming & SSE Streaming)
