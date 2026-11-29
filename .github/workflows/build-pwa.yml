@@ -1,0 +1,78 @@
+name: JARVIS PWA CI
+
+on:
+  push:
+    branches:
+      - main
+      - "work/**"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "server.ts"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/build-pwa.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "server.ts"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/build-pwa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jarvis-pwa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    name: Validate and build JARVIS PWA
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint application
+        run: bun run lint
+
+      - name: Build production PWA
+        run: bun run build
+
+      - name: Verify installable PWA output
+        shell: bash
+        run: |
+          test -s dist/index.html
+          test -s dist/manifest.webmanifest
+          test -s dist/sw.js
+          test -s dist/registerSW.js
+          echo "PWA build output verified:"
+          find dist -maxdepth 2 -type f -printf '%p %k KB\n' | sort
+
+      - name: Upload production PWA
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-3.0-PWA
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
