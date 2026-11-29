@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import ReactMarkdown from 'react-markdown';
 import {
   ArrowUpRight,
@@ -184,6 +186,51 @@ export const JarvisHudPanel: React.FC<JarvisHudPanelProps> = ({
     }
 
     stopSpeaking();
+
+    // Android WebView does not reliably implement the browser Web Speech API.
+    // Use the native Android speech recognizer through Capacitor instead.
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const permission = await SpeechRecognition.requestPermissions();
+        if (permission.speechRecognition !== 'granted') {
+          throw new Error('Android microphone/speech permission was not granted. Allow Microphone in Android app settings.');
+        }
+        const availability = await SpeechRecognition.available();
+        if (!availability.available) {
+          throw new Error('Speech recognition service is unavailable. Enable or install Google voice services on Android.');
+        }
+        setIsListening(true);
+        const result = await SpeechRecognition.start({
+          language: 'en-US',
+          maxResults: 1,
+          partialResults: false,
+          popup: false,
+        });
+        const transcript = result.matches?.[0]?.trim() ?? '';
+        setIsListening(false);
+        if (!transcript) {
+          setVoiceError('No speech was recognized. Please tap and try again.');
+          return;
+        }
+        setHeardText(transcript);
+        const cur = settingsRef.current;
+        if (cur.alwaysOnWakeWord && !containsWakeWord(transcript)) {
+          setVoiceError('Wake word not detected. Say “Hey Jarvis” and try again.');
+          return;
+        }
+        const command = cur.alwaysOnWakeWord
+          ? transcript.replace(/^(hey\\s+)?j\\.?a\\.?r\\.?v\\.?i\\.?s\\,?\\s*/i, '').trim() || transcript
+          : transcript;
+        await handleSubmit(command);
+      } catch (err) {
+        setIsListening(false);
+        const message = err instanceof Error ? err.message : String(err);
+        setVoiceError(message.includes('Missing permission')
+          ? 'Microphone permission is missing. Allow it in Android Settings → Apps → JARVIS → Permissions.'
+          : `Native speech recognition error: ${message}`);
+      }
+      return;
+    }
 
     const lockActive = Boolean(settingsRef.current.voiceLockEnabled && settingsRef.current.voiceprint);
     if (lockActive) {
