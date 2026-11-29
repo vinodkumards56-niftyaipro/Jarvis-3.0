@@ -70,7 +70,7 @@ jobs:
           test -s dist/manifest.webmanifest
           test -s dist/sw.js
           echo "PWA build output verified:"
-          find dist -maxdepth 2 -type f -printf '%p %k KB\\n' | sort
+          find dist -maxdepth 2 -type f -printf '%p %k KB\n' | sort
 
       - name: Upload production PWA
         uses: actions/upload-artifact@v4
@@ -136,13 +136,13 @@ jobs:
           import re
           path = Path("pubspec.yaml")
           content = path.read_text()
-          updated, count = re.subn(r'(?m)^(\\s*)flutter_secure_storage\\s*:[^\\n]*', r'\\1flutter_secure_storage: ^11.2.0', content)
+          updated, count = re.subn(r'(?m)^(\s*)flutter_secure_storage\s*:[^\n]*', r'\1flutter_secure_storage: ^11.2.0', content)
           if count != 1:
               raise SystemExit(f"Expected one flutter_secure_storage declaration, found {count}")
           path.write_text(updated)
           path = Path("lib/services/settings_service.dart")
           content = path.read_text()
-          updated, count = re.subn(r'encryptedSharedPreferences\\s*:\\s*(?:true|false)\\s*,?', '', content)
+          updated, count = re.subn(r'encryptedSharedPreferences\s*:\s*(?:true|false)\s*,?', '', content)
           if count != 1:
               raise SystemExit(f"Expected one obsolete encryptedSharedPreferences option, found {count}")
           path.write_text(updated)
@@ -165,7 +165,7 @@ jobs:
               updated.append(line)
           if not found:
               raise SystemExit("Gradle wrapper distribution URL not found")
-          wrapper.write_text("\\n".join(updated) + "\\n")
+          wrapper.write_text("\n".join(updated) + "\n")
           settings = next((p for p in [Path("android/settings.gradle.kts"), Path("android/settings.gradle")] if p.is_file()), None)
           if settings is None:
               raise SystemExit("Android settings.gradle file not found")
@@ -185,7 +185,7 @@ jobs:
               updated.append(line)
           if count == 0:
               raise SystemExit("Android Gradle Plugin version not found")
-          settings.write_text("\\n".join(updated) + "\\n")
+          settings.write_text("\n".join(updated) + "\n")
           PY
 
       - name: Install Flutter dependencies
