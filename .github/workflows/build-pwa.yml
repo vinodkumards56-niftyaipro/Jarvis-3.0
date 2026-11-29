@@ -98,3 +98,116 @@ jobs:
           curl --fail --silent http://127.0.0.1:3000/ | grep -qi '<html'
           curl --fail --silent http://127.0.0.1:3000/manifest.webmanifest | grep -q 'Jarvis'
           echo "Production container health, app shell and PWA manifest verified."
+
+  build-android-apk:
+    name: Build JARVIS Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Extract Android source
+        run: |
+          unzip -q JARVIS-security-hardened-working-copy.zip -d source
+          PROJECT="source/Jarvis-master"
+          test -f "$PROJECT/pubspec.yaml"
+          test -f "$PROJECT/android/gradle/wrapper/gradle-wrapper.properties"
+          test -f "$PROJECT/android/settings.gradle" || test -f "$PROJECT/android/settings.gradle.kts"
+
+      - name: Apply documented Flutter dependency compatibility fixes
+        working-directory: source/Jarvis-master
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("pubspec.yaml")
+          content = path.read_text()
+          updated, count = re.subn(r'(?m)^(\\s*)flutter_secure_storage\\s*:[^\\n]*', r'\\1flutter_secure_storage: ^11.2.0', content)
+          if count != 1:
+              raise SystemExit(f"Expected one flutter_secure_storage declaration, found {count}")
+          path.write_text(updated)
+          path = Path("lib/services/settings_service.dart")
+          content = path.read_text()
+          updated, count = re.subn(r'encryptedSharedPreferences\\s*:\\s*(?:true|false)\\s*,?', '', content)
+          if count != 1:
+              raise SystemExit(f"Expected one obsolete encryptedSharedPreferences option, found {count}")
+          path.write_text(updated)
+          PY
+
+      - name: Upgrade Android build tool versions
+        working-directory: source/Jarvis-master
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          lines = wrapper.read_text().splitlines()
+          found = False
+          updated = []
+          for line in lines:
+              if line.startswith("distributionUrl=") and "gradle-" in line:
+                  line = line[:line.index("gradle-")] + "gradle-9.3.1-all.zip"
+                  found = True
+              updated.append(line)
+          if not found:
+              raise SystemExit("Gradle wrapper distribution URL not found")
+          wrapper.write_text("\\n".join(updated) + "\\n")
+          settings = next((p for p in [Path("android/settings.gradle.kts"), Path("android/settings.gradle")] if p.is_file()), None)
+          if settings is None:
+              raise SystemExit("Android settings.gradle file not found")
+          lines = settings.read_text().splitlines()
+          count = 0
+          updated = []
+          for line in lines:
+              if "com.android.application" in line and "version" in line:
+                  before, after = line.split("version", 1)
+                  after = after.lstrip()
+                  if after and after[0] in ("'", '"'):
+                      quote = after[0]
+                      end = after.find(quote, 1)
+                      if end > 0:
+                          line = before + "version " + quote + "9.1.1" + after[end:]
+                          count += 1
+              updated.append(line)
+          if count == 0:
+              raise SystemExit("Android Gradle Plugin version not found")
+          settings.write_text("\\n".join(updated) + "\\n")
+          PY
+
+      - name: Install Flutter dependencies
+        working-directory: source/Jarvis-master
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: source/Jarvis-master
+        run: flutter build apk --release
+
+      - name: Verify APK
+        working-directory: source/Jarvis-master
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          sha256sum "$APK"
+          ls -lh "$APK"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Android-APK
+          path: source/Jarvis-master/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
