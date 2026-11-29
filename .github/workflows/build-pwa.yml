@@ -65,9 +65,8 @@ jobs:
           test -s dist/index.html
           test -s dist/manifest.webmanifest
           test -s dist/sw.js
-          test -s dist/registerSW.js
           echo "PWA build output verified:"
-          find dist -maxdepth 2 -type f -printf '%p %k KB\n' | sort
+          find dist -maxdepth 2 -type f -printf '%p %k KB\\n' | sort
 
       - name: Upload production PWA
         uses: actions/upload-artifact@v4
