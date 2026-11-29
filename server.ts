@@ -99,7 +99,7 @@ function applyApiRateLimit(limit: number) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const now = Date.now();
     const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${clientKey}:${req.path.startsWith('/api/ai/') ? 'ai' : 'api'}`;
+    const key = `${clientKey}:${limit}`;
     let bucket = rateLimitBuckets.get(key);
 
     if (!bucket || now >= bucket.resetAt) {
