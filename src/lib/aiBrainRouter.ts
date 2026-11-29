@@ -1,3 +1,4 @@
+import { auth } from './firebaseWorkspace';
 import type {
   JarvisSettings,
   MorningBriefingReport,
@@ -16,6 +17,15 @@ import {
   getGemmaState,
 } from './localBrainEngine';
 import { getBrowserGemmaSpec } from './modelCatalog';
+
+async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in to Jarvis before using the AI assistant.');
+  const idToken = await user.getIdToken();
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', `Bearer ${idToken}`);
+  return fetch(input, { ...init, headers });
+}
 
 function extractJsonObject(raw: string): any {
   const cleaned = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
@@ -79,7 +89,7 @@ export async function routeChat(params: {
     }
   }
 
-  const res = await fetch('/api/ai/chat', {
+  const res = await apiFetch('/api/ai/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, history, systemInstruction }),
@@ -129,7 +139,7 @@ export async function routeChatStream(params: {
     }
   }
 
-  const res = await fetch('/api/ai/stream', {
+  const res = await apiFetch('/api/ai/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, history, systemInstruction }),
@@ -202,7 +212,7 @@ Respond ONLY with a single raw JSON object with this exact schema:
     }
   }
 
-  const res = await fetch('/api/ai/agent-plan', {
+  const res = await apiFetch('/api/ai/agent-plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ goal, context }),
@@ -256,7 +266,7 @@ export async function routeOpticalSolve(params: {
     }
   }
 
-  const res = await fetch('/api/ai/optical-solve', {
+  const res = await apiFetch('/api/ai/optical-solve', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ imageBase64, mimeType, mode, prompt }),
@@ -306,7 +316,7 @@ Respond ONLY with a single raw JSON object:
     }
   }
 
-  const res = await fetch('/api/ai/translate', {
+  const res = await apiFetch('/api/ai/translate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, sourceLanguage, targetLanguage, tone }),
@@ -348,7 +358,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/brain-dump', {
+  const res = await apiFetch('/api/ai/brain-dump', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
@@ -396,7 +406,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/email-triage', {
+  const res = await apiFetch('/api/ai/email-triage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ emailContent }),
@@ -456,7 +466,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/personal-agent/plan', {
+  const res = await apiFetch('/api/ai/personal-agent/plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -486,7 +496,7 @@ export async function routePersonalAgentResearch(params: {
     return { summary, sources: [] };
   }
 
-  const res = await fetch('/api/ai/personal-agent/research', {
+  const res = await apiFetch('/api/ai/personal-agent/research', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ topic }),
@@ -500,7 +510,7 @@ export async function routePersonalAgentResearch(params: {
   }
 
   // Fallback to Wikipedia API if Gemini Search Grounding is unavailable
-  const wikiRes = await fetch(`/api/tools/wiki?q=${encodeURIComponent(topic)}`);
+  const wikiRes = await apiFetch(`/api/tools/wiki?q=${encodeURIComponent(topic)}`);
   if (wikiRes.ok) {
     const wiki = await wikiRes.json();
     return {
@@ -550,7 +560,7 @@ Respond ONLY with raw JSON: {"summaryMarkdown":"string","spokenSummary":"string"
     }
   }
 
-  const res = await fetch('/api/ai/personal-agent/synthesize', {
+  const res = await apiFetch('/api/ai/personal-agent/synthesize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ goal, stepResults, mutations }),
@@ -605,7 +615,7 @@ Respond ONLY with raw JSON: {"suggestions":[{"title":"string","reason":"string",
     }
   }
 
-  const res = await fetch('/api/ai/personal-agent/proactive-scan', {
+  const res = await apiFetch('/api/ai/personal-agent/proactive-scan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ workspaceSnapshot, localHour }),
@@ -667,7 +677,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/android-agent/plan', {
+  const res = await apiFetch('/api/ai/android-agent/plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ goal, deviceSnapshot, requireScreenApproval }),
@@ -738,7 +748,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/comms-agent/analyze', {
+  const res = await apiFetch('/api/ai/comms-agent/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ conversations, focusConversationId }),
@@ -811,7 +821,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/comms-agent/draft-reply', {
+  const res = await apiFetch('/api/ai/comms-agent/draft-reply', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -900,7 +910,7 @@ Respond ONLY with a single raw JSON object:
     }
   }
 
-  const res = await fetch('/api/ai/vision-agent/analyze', {
+  const res = await apiFetch('/api/ai/vision-agent/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -987,7 +997,7 @@ Respond ONLY with raw JSON: {"answer":"string","spokenAnswer":"string"}`;
     }
   }
 
-  const res = await fetch('/api/ai/vision-agent/ask', {
+  const res = await apiFetch('/api/ai/vision-agent/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1071,7 +1081,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/automation-agent/parse-rule', {
+  const res = await apiFetch('/api/ai/automation-agent/parse-rule', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ instruction, systemInstruction }),
@@ -1129,7 +1139,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/memory-agent/retrieve', {
+  const res = await apiFetch('/api/ai/memory-agent/retrieve', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, corpusText, systemInstruction }),
@@ -1196,7 +1206,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/memory-agent/distill', {
+  const res = await apiFetch('/api/ai/memory-agent/distill', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ transcript, existingProjects, systemInstruction }),
@@ -1225,7 +1235,7 @@ export async function routeResearchInvestigate(params: {
 }): Promise<ResearchReport> {
   const { query, reportFormat, urls, documentText, documentName, systemInstruction } = params;
 
-  const res = await fetch('/api/ai/research-agent/investigate', {
+  const res = await apiFetch('/api/ai/research-agent/investigate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1359,7 +1369,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/research-agent/summarize', {
+  const res = await apiFetch('/api/ai/research-agent/summarize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1452,7 +1462,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/multi-agent/orchestrate-plan', {
+  const res = await apiFetch('/api/ai/multi-agent/orchestrate-plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1519,7 +1529,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/multi-agent/specialist-plan', {
+  const res = await apiFetch('/api/ai/multi-agent/specialist-plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1596,7 +1606,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/multi-agent/synthesize', {
+  const res = await apiFetch('/api/ai/multi-agent/synthesize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1695,7 +1705,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/proactive-agent/briefing', {
+  const res = await apiFetch('/api/ai/proactive-agent/briefing', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1797,7 +1807,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/proactive-agent/analyze', {
+  const res = await apiFetch('/api/ai/proactive-agent/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1888,7 +1898,7 @@ Respond ONLY with raw JSON:
     }
   }
 
-  const res = await fetch('/api/ai/security-agent/evaluate', {
+  const res = await apiFetch('/api/ai/security-agent/evaluate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
