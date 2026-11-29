@@ -12,7 +12,8 @@ export type AppMode =
   | 'proactive'
   | 'security'
   | 'workspace_cloud'
-  | 'knowledge_studio';
+  | 'knowledge_studio'
+  | 'video';
 
 export type JarvisHudStyle = 'arcReactor' | 'jarvis';
 export type HologramTheme = 'cyan' | 'gold' | 'purple';
@@ -974,4 +975,54 @@ export interface JarvisSettings {
   ollamaModel: string;
   autoFallbackToCloud: boolean;
   gemmaEnableThinking: boolean;
+}
+
+export type VideoGenerationMode = 'text_to_video' | 'image_to_video';
+
+export type VideoActionStyle =
+  | 'kinetic_action'
+  | 'cinematic_chase'
+  | 'cyber_pulse'
+  | 'tactical_hud'
+  | 'epic_reveal';
+
+export type VideoAspectRatio = '16:9' | '9:16' | '1:1';
+
+export type VideoCameraMove =
+  | 'push_in'
+  | 'whip_pan'
+  | 'impact_shake'
+  | 'orbital_sweep'
+  | 'slow_zoom';
+
+export interface VideoStoryboardBeat {
+  id: string;
+  title: string;
+  caption: string;
+  cameraMove: VideoCameraMove;
+  intensity: number; // 0.25 - 1.0
+  accentHex: string;
+}
+
+export interface OfflineVideoJobRecord {
+  id: string;
+  createdAt: string;
+  mode: VideoGenerationMode;
+  title: string;
+  prompt: string;
+  style: VideoActionStyle;
+  aspectRatio: VideoAspectRatio;
+  durationSec: number;
+  fps: number;
+  width: number;
+  height: number;
+  mimeType: string;
+  sizeBytes: number;
+  thumbnailDataUrl: string;
+  sourceImageCount: number;
+  beats: VideoStoryboardBeat[];
+  includeAudio: boolean;
+  hasBlobInIndexedDb: boolean;
+  status: 'completed' | 'failed';
+  errorMessage?: string;
 }

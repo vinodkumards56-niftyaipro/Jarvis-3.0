@@ -30,6 +30,7 @@ export default defineConfig({
     },
     VitePWA({
       registerType: 'autoUpdate',
+      useCredentials: true,
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
       manifest: {
         id: '/',
@@ -95,10 +96,30 @@ export default defineConfig({
       },
       devOptions: {
         enabled: true,
-        type: 'module',
+        type: 'classic',
       },
     }),
   ],
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+  },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'react/jsx-runtime',
+      'react/jsx-dev-runtime',
+      'lucide-react',
+      'react-markdown',
+      'firebase/app',
+      'firebase/auth',
+      'firebase/firestore',
+      '@vis.gl/react-google-maps',
+      'workbox-window',
+      '@huggingface/transformers',
+    ],
+  },
   worker: {
     format: 'es',
   },

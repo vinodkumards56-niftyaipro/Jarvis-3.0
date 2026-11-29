@@ -12,6 +12,7 @@ import {
   Cloud,
   Eye,
   FileAudio,
+  Film,
   Fingerprint,
   Globe,
   Hand,
@@ -137,7 +138,7 @@ export const JarvisHudPanel: React.FC<JarvisHudPanelProps> = ({
 
   const activeVoiceLabel = useMemo(() => {
     const found = VOICE_PROFILES.find((v) => v.id === settings.voiceProfile);
-    return found ? found.label.split(' ')[0] : 'Paul';
+    return found ? found.shortLabel : 'Jarvis (Male)';
   }, [settings.voiceProfile]);
 
   const coreImageSrc =
@@ -528,6 +529,16 @@ export const JarvisHudPanel: React.FC<JarvisHudPanelProps> = ({
       glowBg: 'from-fuchsia-500/12 via-rose-500/6 to-transparent',
       arrowHover: 'group-hover:text-fuchsia-500',
     },
+    {
+      id: 'video',
+      title: 'Video Generation',
+      subtitle: 'Offline text & image action clips',
+      icon: <Film className="w-4 h-4" />,
+      iconGradient: 'from-orange-500 via-red-500 to-rose-600',
+      hoverBorder: 'hover:border-orange-400/70 dark:hover:border-orange-500/60',
+      glowBg: 'from-orange-500/12 via-red-500/6 to-transparent',
+      arrowHover: 'group-hover:text-orange-500',
+    },
   ];
 
   const protocols: {
@@ -605,7 +616,46 @@ export const JarvisHudPanel: React.FC<JarvisHudPanelProps> = ({
                 Voice Command Core
               </h2>
               <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <span>{activeVoiceLabel}</span>
+                <select
+                  aria-label="Jarvis voice profile"
+                  value={settings.voiceProfile}
+                  onChange={(e) => {
+                    const nextVoice = e.target.value as JarvisSettings['voiceProfile'];
+                    onUpdateSettings({ voiceProfile: nextVoice });
+                    if (settings.voiceFeedback) {
+                      const chosen = VOICE_PROFILES.find((v) => v.id === nextVoice);
+                      speakText(
+                        `Voice switched to ${chosen?.shortLabel || 'Jarvis Male'}, sir. Ready at your command.`,
+                        nextVoice,
+                      );
+                    }
+                  }}
+                  title={`Active voice: ${activeVoiceLabel}`}
+                  className="bg-transparent text-xs font-medium text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 focus:outline-none cursor-pointer pr-1"
+                >
+                  <optgroup label="Male Voices">
+                    {VOICE_PROFILES.filter((v) => v.gender === 'male').map((v) => (
+                      <option
+                        key={v.id}
+                        value={v.id}
+                        className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      >
+                        {v.shortLabel}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Female Voices">
+                    {VOICE_PROFILES.filter((v) => v.gender === 'female').map((v) => (
+                      <option
+                        key={v.id}
+                        value={v.id}
+                        className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      >
+                        {v.shortLabel}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
                 <span aria-hidden="true">·</span>
                 <span className="capitalize">{settings.activeProtocol}</span>
                 {settings.voiceLockEnabled && settings.voiceprint && (

@@ -27,6 +27,7 @@ import type {
   MemoryPreference,
   MorningBriefingReport,
   MultiAgentMissionRun,
+  OfflineVideoJobRecord,
   PendingCommDraft,
   ProactiveActionType,
   ProactiveContextApprovals,
@@ -91,6 +92,10 @@ import {
   ResearchAgentPanel,
   type QueuedResearchAction,
 } from './components/ResearchAgentPanel';
+import {
+  VideoGenerationAgentPanel,
+  type QueuedVideoAction,
+} from './components/VideoGenerationAgentPanel';
 import {
   MultiAgentManagerPanel,
   type QueuedMultiAgentAction,
@@ -182,6 +187,7 @@ const STORAGE_KEYS = {
   commConversations: 'jarvis_comms_threads_v1',
   pendingCommDrafts: 'jarvis_comms_drafts_v1',
   visionHistory: 'jarvis_vision_history_v1',
+  videoHistory: 'jarvis_video_history_v1',
   automationTasks: 'jarvis_auto_tasks_v1',
   recurringReminders: 'jarvis_auto_reminders_v1',
   conditionMonitors: 'jarvis_auto_monitors_v1',
@@ -361,6 +367,10 @@ export default function App() {
     loadPersisted(STORAGE_KEYS.visionHistory, []),
   );
   const [queuedVisionAction, setQueuedVisionAction] = useState<QueuedVisionAction | null>(null);
+  const [videoHistory, setVideoHistory] = useState<OfflineVideoJobRecord[]>(() =>
+    loadPersisted(STORAGE_KEYS.videoHistory, []),
+  );
+  const [queuedVideoAction, setQueuedVideoAction] = useState<QueuedVideoAction | null>(null);
   const [automationTasks, setAutomationTasks] = useState<AutomationTask[]>(() =>
     loadPersisted(STORAGE_KEYS.automationTasks, INITIAL_AUTOMATION_TASKS),
   );
@@ -489,6 +499,7 @@ export default function App() {
     [pendingCommDrafts],
   );
   useEffect(() => savePersisted(STORAGE_KEYS.visionHistory, visionHistory), [visionHistory]);
+  useEffect(() => savePersisted(STORAGE_KEYS.videoHistory, videoHistory), [videoHistory]);
   useEffect(() => savePersisted(STORAGE_KEYS.automationTasks, automationTasks), [automationTasks]);
   useEffect(
     () => savePersisted(STORAGE_KEYS.recurringReminders, recurringReminders),
@@ -1860,6 +1871,29 @@ export default function App() {
         setLastReply(reply);
         return reply;
       }
+      if (
+        lower.includes('video generation') ||
+        lower.includes('video agent') ||
+        lower.includes('action video') ||
+        lower.includes('text to video') ||
+        lower.includes('image to video') ||
+        lower.includes('generate video') ||
+        lower.includes('create video')
+      ) {
+        const isImgMode = lower.includes('image to video') || lower.includes('animate image');
+        setActivePanel('workspace');
+        setAppMode('video');
+        setQueuedVideoAction({
+          kind: isImgMode ? 'image_to_video' : 'text_to_video',
+          prompt: trimmed,
+          nonce: Date.now(),
+        });
+        const reply = isImgMode
+          ? 'Offline Video Generation Agent is open in Image-to-Video mode, sir. Upload or paste reference frames and press Render Offline Video.'
+          : 'Offline Video Generation Agent is open in Text-to-Video mode, sir. Customize your action beats and render directly on this device.';
+        setLastReply(reply);
+        return reply;
+      }
 
       // 1J. Direct Proactive Intelligence Agent Delegation from Voice / HUD
       if (
@@ -2376,6 +2410,7 @@ export default function App() {
       { id: 'mode-security', label: 'Security & Permission Agent', group: 'Agents', keywords: 'permissions approvals lockdown kill switch audit', action: () => { setActivePanel('workspace'); setAppMode('security'); } },
       { id: 'mode-workspace-cloud', label: 'Google Workspace & Cloud Sync', group: 'Agents', keywords: 'gmail calendar drive docs firebase sync google', action: () => { setActivePanel('workspace'); setAppMode('workspace_cloud'); } },
       { id: 'mode-knowledge-studio', label: 'Knowledge Studio (PDF & Voice Memos)', group: 'Agents', keywords: 'pdf audio voice memo transcribe upload document', action: () => { setActivePanel('workspace'); setAppMode('knowledge_studio'); } },
+      { id: 'mode-video', label: 'Video Generation Agent (Offline)', group: 'Agents', keywords: 'video generation offline text to video image to video action clip storyboard', action: () => { setActivePanel('workspace'); setAppMode('video'); } },
       { id: 'sp-optical', label: 'Optical Solver', group: 'Superpowers', keywords: 'camera math equation solver image', action: () => setActiveModal('optical') },
       { id: 'sp-polyglot', label: 'Polyglot Diplomat Translator', group: 'Superpowers', keywords: 'translate language speech voice', action: () => setActiveModal('polyglot') },
       { id: 'sp-braindump', label: 'Brain Dump Decoupler', group: 'Superpowers', keywords: 'brain dump decouple tasks todos', action: () => setActiveModal('brainDump') },
@@ -2534,6 +2569,7 @@ export default function App() {
                           security: 'Security',
                           workspace_cloud: 'Workspace & Cloud',
                           knowledge_studio: 'Knowledge Studio',
+                          video: 'Video Generation',
                         } as Record<AppMode, string>
                       )[appMode]
                     }
@@ -3299,6 +3335,41 @@ export default function App() {
                   setQueuedMemoryAction({ kind: 'retrieve', query, nonce: Date.now() });
                 }}
                 systemPrompt={systemPrompt}
+              />
+            )}
+
+            {appMode === 'video' && (
+              <VideoGenerationAgentPanel
+                videoHistory={videoHistory}
+                onUpdateVideoHistory={setVideoHistory}
+                settings={settings}
+                onSaveToNotes={(title, content, tag) =>
+                  setNotes((prev) => [
+                    {
+                      id: `note-vid-${Date.now()}`,
+                      title,
+                      content,
+                      tag,
+                      createdAt: new Date().toISOString(),
+                    },
+                    ...prev,
+                  ])
+                }
+                onSaveToFiles={(folder, name, content) =>
+                  setFiles((prev) => [
+                    {
+                      id: `file-vid-${Date.now()}`,
+                      folder,
+                      name,
+                      content,
+                      updatedAt: new Date().toISOString(),
+                    },
+                    ...prev,
+                  ])
+                }
+                onAddHistory={(entry) => setHistory((prev) => [entry, ...prev])}
+                queuedAction={queuedVideoAction}
+                onConsumeQueuedAction={() => setQueuedVideoAction(null)}
               />
             )}
           </div>

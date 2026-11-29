@@ -574,11 +574,20 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 }
                 className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
               >
-                {VOICE_PROFILES.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label} ({v.accent})
-                  </option>
-                ))}
+                <optgroup label="Male Voices">
+                  {VOICE_PROFILES.filter((v) => v.gender === 'male').map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label} ({v.accent})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Female Voices">
+                  {VOICE_PROFILES.filter((v) => v.gender === 'female').map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label} ({v.accent})
+                    </option>
+                  ))}
+                </optgroup>
               </select>
               <button
                 type="button"

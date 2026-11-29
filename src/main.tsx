@@ -10,7 +10,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   if (import.meta.env.DEV) {
     window.addEventListener('load', () => {
       void navigator.serviceWorker
-        .register('/dev-sw.js?dev-sw', { type: 'module', scope: '/' })
+        .register('/dev-sw.js?dev-sw', { scope: '/' })
         .catch(() => {
           // Ignore registration errors in restricted sandboxed contexts
         });
