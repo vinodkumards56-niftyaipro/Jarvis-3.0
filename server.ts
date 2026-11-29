@@ -77,6 +77,59 @@ function isNonEmptyString(val: unknown, maxLen = 20000): val is string {
 }
 
 const app = express();
+
+// Baseline API hardening. This in-memory limiter is a first layer only; production
+// deployments with multiple instances should also enforce limits at the hosting edge.
+type RateLimitBucket = { count: number; resetAt: number };
+const rateLimitBuckets = new Map<string, RateLimitBucket>();
+const API_RATE_WINDOW_MS = 60_000;
+const API_RATE_LIMIT = 60;
+const AI_RATE_LIMIT = 30;
+
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+  next();
+});
+
+function applyApiRateLimit(limit: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const now = Date.now();
+    const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${clientKey}:${req.path.startsWith('/api/ai/') ? 'ai' : 'api'}`;
+    let bucket = rateLimitBuckets.get(key);
+
+    if (!bucket || now >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + API_RATE_WINDOW_MS };
+      rateLimitBuckets.set(key, bucket);
+    }
+
+    bucket.count += 1;
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
+    res.setHeader('RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
+
+    if (bucket.count > limit) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      res.status(429).json({ error: 'Too many requests. Please wait and try again.' });
+      return;
+    }
+
+    // Opportunistically discard expired entries to keep the in-memory map bounded.
+    if (rateLimitBuckets.size > 5000) {
+      for (const [entryKey, entry] of rateLimitBuckets) {
+        if (now >= entry.resetAt) rateLimitBuckets.delete(entryKey);
+      }
+    }
+    next();
+  };
+}
+
+app.use('/api', applyApiRateLimit(API_RATE_LIMIT));
+app.use('/api/ai', applyApiRateLimit(AI_RATE_LIMIT));
 app.use(express.json({ limit: '15mb' }));
 
 // ---------------------------------------------------------------------------
