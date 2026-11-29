@@ -6,9 +6,12 @@ on:
   push:
     branches:
       - main
+      - "work/**"
     paths:
       - 'JARVIS-security-hardened-working-copy.zip'
       - '.github/workflows/build-Jarvis.yml'
+      - 'server.ts'
+      - 'src/lib/aiBrainRouter.ts'
 
 permissions:
   contents: read

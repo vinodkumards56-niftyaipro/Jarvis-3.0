@@ -77,7 +77,136 @@ function isNonEmptyString(val: unknown, maxLen = 20000): val is string {
 }
 
 const app = express();
+
+// Baseline API hardening. This in-memory limiter is a first layer only; production
+// deployments with multiple instances should also enforce limits at the hosting edge.
+type RateLimitBucket = { count: number; resetAt: number };
+const rateLimitBuckets = new Map<string, RateLimitBucket>();
+const API_RATE_WINDOW_MS = 60_000;
+const API_RATE_LIMIT = 60;
+const AI_RATE_LIMIT = 30;
+
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+  next();
+});
+
+function applyApiRateLimit(limit: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const now = Date.now();
+    const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${clientKey}:${limit}`;
+    let bucket = rateLimitBuckets.get(key);
+
+    if (!bucket || now >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + API_RATE_WINDOW_MS };
+      rateLimitBuckets.set(key, bucket);
+    }
+
+    bucket.count += 1;
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - bucket.count)));
+    res.setHeader('RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
+
+    if (bucket.count > limit) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      res.status(429).json({ error: 'Too many requests. Please wait and try again.' });
+      return;
+    }
+
+    // Opportunistically discard expired entries to keep the in-memory map bounded.
+    if (rateLimitBuckets.size > 5000) {
+      for (const [entryKey, entry] of rateLimitBuckets) {
+        if (now >= entry.resetAt) rateLimitBuckets.delete(entryKey);
+      }
+    }
+    next();
+  };
+}
+
+app.use('/api', applyApiRateLimit(API_RATE_LIMIT));
+app.use('/api/ai', applyApiRateLimit(AI_RATE_LIMIT));
 app.use(express.json({ limit: '15mb' }));
+ 
+// Verify Firebase Authentication ID tokens before allowing access to private APIs.
+// Firebase project ID is read from the public Firebase app configuration at startup.
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || 'watchful-domain-7drm3';
+const FIREBASE_CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let firebaseCerts: { keys: Record<string, string>; expiresAt: number } | null = null;
+
+async function getFirebaseSigningCerts(): Promise<Record<string, string>> {
+  if (firebaseCerts && Date.now() < firebaseCerts.expiresAt) return firebaseCerts.keys;
+  const response = await fetch(FIREBASE_CERT_URL);
+  if (!response.ok) throw new Error('Unable to retrieve Firebase signing certificates.');
+  const keys = await response.json() as Record<string, string>;
+  const cacheControl = response.headers.get('cache-control') || '';
+  const maxAge = Number(cacheControl.match(/max-age=(\\d+)/i)?.[1] || 300);
+  firebaseCerts = { keys, expiresAt: Date.now() + Math.max(60, Math.min(maxAge, 3600)) * 1000 };
+  return keys;
+}
+
+async function verifyFirebaseIdToken(token: string): Promise<Record<string, unknown> | null> {
+  if (!FIREBASE_PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID is not configured.');
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string') return null;
+    const certs = await getFirebaseSigningCerts();
+    const cert = certs[header.kid];
+    if (!cert) return null;
+    const { createPublicKey, createVerify } = await import('node:crypto');
+    const verifier = createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    verifier.end();
+    if (!verifier.verify(createPublicKey(cert), Buffer.from(parts[2], 'base64url'))) return null;
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      claims.aud !== FIREBASE_PROJECT_ID ||
+      claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+      typeof claims.sub !== 'string' || !claims.sub ||
+      typeof claims.exp !== 'number' || claims.exp <= now ||
+      typeof claims.iat !== 'number' || claims.iat > now + 300 ||
+      typeof claims.auth_time !== 'number' || claims.auth_time > now + 300
+    ) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+async function requireFirebaseAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const authorization = req.header('authorization') || '';
+  const match = authorization.match(/^Bearer (.+)$/i);
+  if (!match) {
+    res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+    return;
+  }
+  try {
+    const claims = await verifyFirebaseIdToken(match[1]);
+    if (!claims) {
+      res.status(401).json({ error: 'Your session is invalid or expired. Please sign in again.' });
+      return;
+    }
+    res.locals.firebaseUser = { uid: claims.sub, email: claims.email };
+    next();
+  } catch (error) {
+    console.error('Firebase authentication verification failed:', error instanceof Error ? error.message : 'Unknown error');
+    res.status(503).json({ error: 'Authentication service is temporarily unavailable.' });
+  }
+}
+
+// Keep only non-sensitive configuration and health endpoints public.
+app.use('/api', (req, res, next) => {
+  if (req.path === '/maps/config' && req.method === 'GET') return next();
+  return requireFirebaseAuth(req, res, next);
+});
+
 
 // ---------------------------------------------------------------------------
 // 1. Conversational Chat (Non-streaming & SSE Streaming)
