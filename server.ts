@@ -134,7 +134,7 @@ app.use(express.json({ limit: '15mb' }));
  
 // Verify Firebase Authentication ID tokens before allowing access to private APIs.
 // Firebase project ID is read from the public Firebase app configuration at startup.
-const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || 'watchful-domain-7drm3';
 const FIREBASE_CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 let firebaseCerts: { keys: Record<string, string>; expiresAt: number } | null = null;
 
