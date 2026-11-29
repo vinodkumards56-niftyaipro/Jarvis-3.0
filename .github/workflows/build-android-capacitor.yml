@@ -60,6 +60,9 @@ jobs:
       - name: Install locked web dependencies
         run: bun install --frozen-lockfile
 
+      - name: Install native Android and speech recognition plugins
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/speech-recognition@7
+
       - name: Lint React application
         run: bun run lint
 
@@ -71,8 +74,6 @@ jobs:
           test -s dist/index.html
           test -s dist/manifest.webmanifest
 
-      - name: Install Capacitor Android toolchain
-        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
       - name: Generate native Android project
         run: |
